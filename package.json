@@ -13,6 +13,7 @@
     "typecheck": "react-router typegen && tsc --noEmit",
     "db:local": "node scripts/migrate.mjs --local",
     "db:live": "node scripts/migrate.mjs",
+    "db:restore": "node scripts/restore.mjs",
     "setup": "node scripts/setup.mjs",
     "deploy": "cf deploy --secrets-file .env.live",
     "logs": "cf observability tail --worker kmr-dm-site"

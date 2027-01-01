@@ -6,6 +6,7 @@ export default [
   route("sign-in", "routes/sign-in.tsx"),
   route("sign-in/confirm", "routes/confirm.tsx"),
   route("profile", "routes/profile.tsx"),
+  route("privacy", "routes/privacy.tsx"),
   route("unsubscribe", "routes/unsubscribe.tsx"),
   ...prefix("admin", [
     index("routes/admin/games.tsx"),

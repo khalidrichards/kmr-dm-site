@@ -46,6 +46,17 @@ Run `npm test` and `npm run typecheck` before each deploy. The rules for games a
 and `app/lib/signups.server.ts`. All styles are in
 `app/app.css`. The font, Hanken Grotesk, is served from the site itself (`app/fonts`).
 
+## Undo a mistake
+
+Cloudflare keeps the last 7 days of the live database. This takes it back 15 minutes, after asking:
+
+```sh
+npm run db:restore -- 15
+```
+
+It also takes a time, such as `"2027-01-02 18:30"`. Everything saved since then is lost, so the script
+first prints the command that undoes the restore.
+
 ## Later changes
 
 ```sh

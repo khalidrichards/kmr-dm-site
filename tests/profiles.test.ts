@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sendEmails, signInEmail } from "../app/lib/email.server.ts";
 import { readProfileForm } from "../app/lib/profiles.ts";
-import { getProfile, listPlayers, saveProfile } from "../app/lib/profiles.server.ts";
+import { deletePlayer, getProfile, listPlayers, saveProfile } from "../app/lib/profiles.server.ts";
 import { testDatabase } from "./d1.ts";
 
 function form(changes: Record<string, string> = {}) {
@@ -33,6 +33,27 @@ test("saving a profile changes only that player", async () => {
   assert.equal(profile!.name, "Sam");
   assert.equal((await getProfile(db, 1))!.name, "");
   assert.deepEqual((await listPlayers(db)).map((player) => player.email), ["b@x.com", "a@x.com"]);
+});
+
+test("deleting an account removes everything tied to it", async () => {
+  const db = testDatabase();
+  await db.prepare("INSERT INTO players (email, created_at) VALUES ('a@x.com', 1), ('b@x.com', 1)").run();
+  await db.prepare("INSERT INTO sessions VALUES ('s', 1, 9), ('t', 2, 9)").run();
+  await db.prepare("INSERT INTO sign_in_links VALUES ('l', 'a@x.com', '1.1.1.1', 9)").run();
+  await db
+    .prepare(
+      `INSERT INTO games (title, kind, system, description, experience, content_warnings, cover_image_url, seats, location, created_at, updated_at)
+       VALUES ('G', 'one-shot', '', '', 'any', '', '', 1, '', 1, 1)`,
+    )
+    .run();
+  await db.prepare("INSERT INTO registrations (game_id, player_id, status, note, signed_up_at) VALUES (1, 1, 'confirmed', 'n', 1)").run();
+  await db.prepare("INSERT INTO interests (game_id, player_id, note, created_at) VALUES (1, 1, 'n', 1)").run();
+  await db.prepare("INSERT INTO announcements (audience, subject, message, created_at) VALUES ('news', 's', 'm', 1)").run();
+  await db.prepare("INSERT INTO deliveries (announcement_id, player_id) VALUES (1, 1)").run();
+  await deletePlayer(db, 1);
+  for (const [table, left] of Object.entries({ players: 1, sessions: 1, sign_in_links: 0, registrations: 0, interests: 0, deliveries: 0 })) {
+    assert.deepEqual(await db.prepare(`SELECT count(*) AS n FROM ${table}`).first(), { n: left }, table);
+  }
 });
 
 test("email goes to Resend, and a refusal is reported", async (t) => {

@@ -61,6 +61,9 @@ export default function App({ loaderData: { signedIn, gamemaster } }: Route.Comp
         {signedIn ? <NavLink to="/profile">Profile</NavLink> : <NavLink to="/sign-in">Sign in</NavLink>}
       </Header>
       <Outlet />
+      <footer className="site-footer">
+        <Link to="/privacy">Privacy</Link>
+      </footer>
     </>
   );
 }

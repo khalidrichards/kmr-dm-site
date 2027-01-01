@@ -1,4 +1,4 @@
-import { Form } from "react-router";
+import { Form, Link } from "react-router";
 import { requestLink } from "../lib/auth.server";
 import { pageMeta, safeNext } from "../lib/site";
 import type { Route } from "./+types/sign-in";
@@ -33,6 +33,9 @@ export default function SignIn({ loaderData: { next }, actionData }: Route.Compo
         </label>
         <button className="button">Send me a link</button>
       </Form>
+      <p className="hint">
+        See <Link to="/privacy">what the site keeps about you</Link>.
+      </p>
       {actionData && (
         <p role="status" className="notice">
           {actionData.message}
