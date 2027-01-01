@@ -20,6 +20,9 @@ export default function AdminGames({ loaderData: { games } }: Route.ComponentPro
       <div className="title-row">
         <h1>Manage games</h1>
         <div className="actions">
+          <Link to="/admin/announcements" className="button outline">
+            Announcements
+          </Link>
           <Link to="/admin/players" className="button outline">
             Players
           </Link>

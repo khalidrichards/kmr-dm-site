@@ -130,7 +130,7 @@ export default function EditGame({ loaderData: { game, roster }, actionData }: R
   );
 }
 
-function RosterList({ game, roster }: { game: { seats: number; status: Status }; roster: Roster }) {
+function RosterList({ game, roster }: { game: { id: number; seats: number; status: Status }; roster: Roster }) {
   const groups = [
     { title: `Seats (${roster.confirmed.length} of ${game.seats})`, people: roster.confirmed, removable: true },
     { title: "Waitlist", people: roster.waitlisted, removable: true },
@@ -138,10 +138,16 @@ function RosterList({ game, roster }: { game: { seats: number; status: Status };
     { title: "Withdrew or removed", people: roster.withdrawn, removable: false },
   ].filter((group) => group.people.length > 0);
   const canRemove = game.status === "open" || game.status === "closed";
+  const signedUp = roster.confirmed.length + roster.waitlisted.length > 0;
   return (
     <section className="roster">
       <h2>Players</h2>
       {groups.length === 0 && <p>Nobody yet.</p>}
+      {game.status !== "draft" && (signedUp || roster.interested.length > 0) && (
+        <p>
+          <Link to={`/admin/announcements/new?game=${game.id}&to=${signedUp ? "players" : "interested"}`}>Write to these players</Link>
+        </p>
+      )}
       {groups.map(({ title, people, removable }) => (
         <div key={title} className="roster">
           <h3>{title}</h3>

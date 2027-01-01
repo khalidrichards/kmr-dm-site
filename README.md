@@ -5,7 +5,8 @@ A site where players find, follow and sign up for games. It runs on Cloudflare's
 because the free plan allows only 10 ms of CPU per request.
 
 So far: a public list of games, admin pages to manage them, sign-in by
-emailed link, player profiles, and sign-up with a waitlist.
+emailed link, player profiles, sign-up with a waitlist,
+and announcements by email.
 
 The live site is https://kmrgametable.com. Its address is `HOST` in `app/lib/site.ts`; the domain has
 to be in the same Cloudflare account. The older workers.dev address redirects to it.
