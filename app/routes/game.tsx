@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { data, Form, Link, redirect } from "react-router";
 import { Problems } from "../components/game-form";
-import { GameCover, Seats } from "../components/game-cover";
+import { GameCover, Interested, Seats } from "../components/game-cover";
 import { getPlayer, requirePlayer } from "../lib/auth.server";
 import { dateLabels, describeLength, EXPERIENCE, MAX_NOTE } from "../lib/games";
 import { getGame, getPublicGame } from "../lib/games.server";
@@ -115,7 +115,7 @@ function Panel({ game, now, gamemaster, standing }: Route.ComponentProps["loader
     return (
       <>
         <h2>You run this game</h2>
-        {game.status !== "gauging" && seats}
+        {game.status === "gauging" ? <Interested count={game.interested} /> : seats}
         <Link to={`/admin/games/${game.id}`} className="button">
           Manage game and players
         </Link>
@@ -160,11 +160,14 @@ function Panel({ game, now, gamemaster, standing }: Route.ComponentProps["loader
     <>
       <h2>{heading}</h2>
       {gauging ? (
-        <p>
-          {interested
-            ? "You get an email when sign-up opens. This does not hold a seat."
-            : "Sign-up is not open yet. Show interest and you get an email when it is. It does not hold a seat."}
-        </p>
+        <>
+          <Interested count={game.interested} you={interested} />
+          <p>
+            {interested
+              ? "You get an email when sign-up opens. This does not hold a seat."
+              : "Sign-up is not open yet. Show interest and you get an email when it is. It does not hold a seat."}
+          </p>
+        </>
       ) : (
         seats
       )}

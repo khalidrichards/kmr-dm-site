@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { useState } from "react";
 import { Link } from "react-router";
-import { GameCover, Seats } from "../components/game-cover";
+import { GameCover, Interested, Seats } from "../components/game-cover";
 import { describeLength, EXPERIENCE, type Kind } from "../lib/games";
 import { listPublicGames, type GameSummary } from "../lib/games.server";
 import type { Route } from "./+types/home";
@@ -84,6 +84,7 @@ function Card({ game, now }: { game: GameSummary; now: number }) {
             {label}
           </Link>
           {game.status === "open" && <Seats count={game.seats} taken={game.taken} />}
+          {game.status === "gauging" && <Interested count={game.interested} />}
         </div>
       </div>
     </article>

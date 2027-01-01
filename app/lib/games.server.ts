@@ -4,13 +4,16 @@ import { nextStatuses, problemsWith, STATUSES, type GameDetails, type Session, t
 
 export type Game = GameDetails & { id: number; status: Status };
 export type PublicGame = Omit<Game, "location">;
-/** `taken` counts confirmed players. Who they are stays private. */
-export type GamePageData = PublicGame & { taken: number };
+/** `taken` counts confirmed players, `interested` those who showed interest. Who they are stays private. */
+export type GamePageData = PublicGame & { taken: number; interested: number };
 /** For lists. The description is cut short, because cards only show its first lines. */
-export type GameSummary = PublicGame & { next_session: number | null; taken: number };
+export type GameSummary = GamePageData & { next_session: number | null };
 
 const PUBLIC_COLUMNS =
   "id, title, kind, status, system, description, experience, content_warnings, cover_image_url, seats";
+const COUNTS = `
+  (SELECT count(*) FROM registrations WHERE game_id = games.id AND status = 'confirmed') AS taken,
+  (SELECT count(*) FROM interests WHERE game_id = games.id) AS interested`;
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -19,7 +22,7 @@ async function summaries(db: D1Database, where: string) {
     db
       .prepare(
         `SELECT ${PUBLIC_COLUMNS.replace("description", "substr(description, 1, 400) AS description")},
-           (SELECT count(*) FROM registrations WHERE game_id = games.id AND status = 'confirmed') AS taken,
+           ${COUNTS},
            (SELECT min(starts_at) FROM game_sessions WHERE game_id = games.id AND starts_at > ?) AS next_session
          FROM games WHERE ${where}
          ORDER BY next_session IS NULL, next_session, id DESC`,
@@ -51,12 +54,7 @@ async function load<T>(db: D1Database, columns: string, where: string, id: numbe
 
 export const getGame = (db: D1Database, id: number) => load<Game>(db, `${PUBLIC_COLUMNS}, location`, "true", id);
 export const getPublicGame = (db: D1Database, id: number) =>
-  load<GamePageData>(
-    db,
-    `${PUBLIC_COLUMNS}, (SELECT count(*) FROM registrations WHERE game_id = games.id AND status = 'confirmed') AS taken`,
-    "status <> 'draft'",
-    id,
-  );
+  load<GamePageData>(db, `${PUBLIC_COLUMNS}, ${COUNTS}`, "status <> 'draft'", id);
 
 async function countSignups(db: D1Database, id: number) {
   const row = await db

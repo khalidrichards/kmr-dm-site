@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { writeEmail } from "../app/lib/email.server.ts";
 import { gameEmail } from "../app/lib/game-email.server.ts";
 import type { GameDetails } from "../app/lib/games.ts";
-import { changeStatus, createGame, getGame, getPublicGame, updateGame } from "../app/lib/games.server.ts";
+import { changeStatus, createGame, getGame, getPublicGame, listPublicGames, updateGame } from "../app/lib/games.server.ts";
 import {
   dropInterest,
   fillSeats,
@@ -82,7 +82,9 @@ test("interested players are emailed once when the game opens", async () => {
   assert.equal(await showInterest(db, id, 1, "Fridays"), true);
   assert.equal(await showInterest(db, id, 1, "Saturdays"), true);
   await showInterest(db, id, 2, "");
+  assert.equal((await listPublicGames(db))[0].interested, 2);
   await dropInterest(db, id, 2);
+  assert.equal((await getPublicGame(db, id))!.interested, 1);
   assert.equal((await getRoster(db, id)).interested[0].note, "Saturdays");
   assert.deepEqual(await takeInterestedToEmail(db, id), []);
   await changeStatus(db, await game(), "open");

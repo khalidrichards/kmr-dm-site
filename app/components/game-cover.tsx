@@ -104,3 +104,13 @@ export function Seats({ count, taken }: { count: number; taken: number }) {
     </div>
   );
 }
+
+/** How many players showed interest. Says nothing while there are none. */
+export function Interested({ count, you = false }: { count: number; you?: boolean }) {
+  if (count === 0) return null;
+  return (
+    <div className="seats">
+      {count} {count === 1 ? "player" : "players"} interested{you && ", including you"}
+    </div>
+  );
+}
