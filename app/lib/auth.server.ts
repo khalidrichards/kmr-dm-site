@@ -3,12 +3,16 @@
 // allows 10 ms of CPU per request. Only hashes of tokens are stored.
 import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
+import { sendEmail, signInEmail } from "./email.server";
 
 const MINUTE = 60;
+const DAY = 24 * 60 * MINUTE;
 const LINK_LIFETIME = 10 * MINUTE;
-const SESSION_LIFETIME = 30 * 24 * 60 * MINUTE;
+const SESSION_LIFETIME = 30 * DAY;
 const MAX_LINKS_PER_EMAIL = 3;
 const MAX_LINKS_PER_IP = 10;
+// Resend sends 100 emails a day for free. This keeps some of them for other email.
+const MAX_UNUSED_LINKS_PER_DAY = 60;
 
 export type Player = { id: number; email: string; gamemaster: boolean };
 
@@ -28,32 +32,49 @@ function toHex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function requestLink(request: Request, rawEmail: string): Promise<"ok" | "invalid" | "limited"> {
+export async function requestLink(request: Request, rawEmail: string): Promise<"ok" | "invalid" | "limited" | "failed"> {
   const email = normalize(rawEmail);
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "invalid";
-
-  // Until email sending exists (step 4), only the gamemaster can sign in.
-  if (!isGamemaster(email)) return "ok";
 
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
   const time = now();
   const token = newToken();
+  const tokenHash = await hash(token);
+  // Expired links stay for a day, to count towards the daily limit.
   // The limits are part of the insert, so parallel requests cannot pass them.
   const [, inserted] = await env.DB.batch([
-    env.DB.prepare("DELETE FROM sign_in_links WHERE expires_at <= ?").bind(time),
+    env.DB.prepare("DELETE FROM sign_in_links WHERE expires_at <= ?").bind(time - DAY),
     env.DB.prepare(
       `INSERT INTO sign_in_links (token_hash, email, ip, expires_at)
        SELECT ?1, ?2, ?3, ?4
-       WHERE (SELECT count(*) FROM sign_in_links WHERE email = ?2) < ?5
-         AND (SELECT count(*) FROM sign_in_links WHERE ip = ?3) < ?6`,
-    ).bind(await hash(token), email, ip, time + LINK_LIFETIME, MAX_LINKS_PER_EMAIL, MAX_LINKS_PER_IP),
+       WHERE (SELECT count(*) FROM sign_in_links WHERE email = ?2 AND expires_at > ?7) < ?5
+         AND (SELECT count(*) FROM sign_in_links WHERE ip = ?3 AND expires_at > ?7) < ?6
+         AND (SELECT count(*) FROM sign_in_links) < ?8`,
+    ).bind(
+      tokenHash,
+      email,
+      ip,
+      time + LINK_LIFETIME,
+      MAX_LINKS_PER_EMAIL,
+      MAX_LINKS_PER_IP,
+      time,
+      MAX_UNUSED_LINKS_PER_DAY,
+    ),
   ]);
   if (!inserted.meta.changes) return "limited";
 
   const url = new URL("/sign-in/confirm", request.url);
   url.searchParams.set("token", token);
-  console.log(`Sign-in link: ${url}`); // Step 4 emails this instead.
-  return "ok";
+  const apiKey = env.RESEND_API_KEY;
+  if (!apiKey) {
+    // As on your own computer.
+    console.log(`Sign-in link: ${url}`);
+    return "ok";
+  }
+  if (await sendEmail(apiKey, signInEmail(email, url.href))) return "ok";
+  // A link nobody received should not count towards the limits.
+  await env.DB.prepare("DELETE FROM sign_in_links WHERE token_hash = ?").bind(tokenHash).run();
+  return "failed";
 }
 
 /** Uses up the link. Returns the session cookie, or null if the link is no longer good. */
@@ -113,10 +134,16 @@ function readCookie(request: Request) {
   return pair?.slice(prefix.length) || null;
 }
 
-/** Call first in every admin loader and action. Other players get the same 404 as a missing page. */
-export async function requireGamemaster(request: Request) {
+/** Call first in every loader and action that needs a signed-in player. */
+export async function requirePlayer(request: Request) {
   const player = await getPlayer(request);
   if (!player) throw redirect("/sign-in");
+  return player;
+}
+
+/** Call first in every admin loader and action. Other players get the same 404 as a missing page. */
+export async function requireGamemaster(request: Request) {
+  const player = await requirePlayer(request);
   if (!player.gamemaster) throw new Response(null, { status: 404 });
   return player;
 }

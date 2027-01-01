@@ -4,8 +4,8 @@ A site where players find, follow and sign up for games. It runs on Cloudflare's
 (Workers and D1), with React Router. Sign-in is a small module of its own, `app/lib/auth.server.ts`,
 because the free plan allows only 10 ms of CPU per request.
 
-So far: a public list of games, admin pages to manage them, and sign-in for the gamemaster.
-Players cannot sign up yet.
+So far: a public list of games, admin pages to manage them, sign-in by
+emailed link, and player profiles. Players cannot sign up for games yet.
 
 ## Put it online the first time
 
@@ -14,19 +14,18 @@ You need Node.js 22.19 or newer (`node --version`).
 ```sh
 npm install
 npx cf auth login   # opens your browser to sign in to Cloudflare
-npm run setup       # asks for your email, puts the site online, creates the database
+npm run setup       # asks for your email and Resend key, puts the site online, creates the database
 ```
 
 Stay on the free plan. If Cloudflare asks for a card or offers Workers Paid, stop.
 
-## Sign in before email works
+## Email
 
-Email sending arrives in step 4. Until then only the gamemaster can sign in, and the link goes to
-the site's private logs.
+Sign-in links go out through [Resend](https://resend.com)'s free plan. Its API key is the
+`RESEND_API_KEY` line in `.env.live`, a file that stays on your computer. `npm run deploy` sends it
+to Cloudflare as a secret.
 
-1. Run `npm run logs` and leave it open.
-2. On the site, choose **Sign in** and enter your email.
-3. Open the link that appears in the logs and press **Sign in**. It works once, for 10 minutes.
+Emails come from `ADDRESS` in `app/lib/email.server.ts`. Its domain has to be verified in Resend.
 
 ## Work on this computer
 

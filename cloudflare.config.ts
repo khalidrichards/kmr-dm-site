@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => ({
         id: mode === "production" ? undefined : LOCAL_DATABASE_ID,
       }),
       GM_EMAIL: bindings.secret(),
+      RESEND_API_KEY: bindings.secret(),
     },
   },
 }));

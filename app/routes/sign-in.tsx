@@ -6,9 +6,10 @@ import type { Route } from "./+types/sign-in";
 export const meta: Route.MetaFunction = () => pageMeta("Sign in");
 
 const MESSAGES = {
-  ok: "If that address can sign in, a link is on its way.",
+  ok: "A sign-in link is on its way to your email. It works for 10 minutes. Check your spam folder too.",
   invalid: "That does not look like an email address. Check it and try again.",
   limited: "Too many tries. Wait ten minutes, then try again.",
+  failed: "The email could not be sent. Try again in a few minutes.",
 };
 
 export async function action({ request }: Route.ActionArgs) {

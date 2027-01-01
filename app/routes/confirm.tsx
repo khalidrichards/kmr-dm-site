@@ -15,7 +15,7 @@ export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const cookie = await confirmLink(request, String(form.get("token") ?? ""));
   if (!cookie) return { failed: true };
-  return redirect("/account", { headers: { "set-cookie": cookie } });
+  return redirect("/profile", { headers: { "set-cookie": cookie } });
 }
 
 // Keeps the token out of the Referer header sent to other sites, and out of caches.

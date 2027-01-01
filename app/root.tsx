@@ -58,7 +58,7 @@ export default function App({ loaderData: { signedIn, gamemaster } }: Route.Comp
     <>
       <Header>
         {gamemaster && <NavLink to="/admin">Manage</NavLink>}
-        {signedIn ? <NavLink to="/account">Account</NavLink> : <NavLink to="/sign-in">Sign in</NavLink>}
+        {signedIn ? <NavLink to="/profile">Profile</NavLink> : <NavLink to="/sign-in">Sign in</NavLink>}
       </Header>
       <Outlet />
     </>
