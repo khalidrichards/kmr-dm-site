@@ -1,4 +1,4 @@
-import { Form, redirect } from "react-router";
+import { Form, Link, redirect } from "react-router";
 import { getPlayer, signOut } from "../lib/auth.server";
 import type { Route } from "./+types/account";
 
@@ -20,6 +20,11 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         {loaderData.email}
         {loaderData.gamemaster && " (gamemaster)"}
       </p>
+      {loaderData.gamemaster && (
+        <p>
+          <Link to="/admin">Manage games</Link>
+        </p>
+      )}
       <Form method="post">
         <button>Sign out</button>
       </Form>

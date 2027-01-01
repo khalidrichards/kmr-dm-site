@@ -2,6 +2,7 @@
 // Hand-written because every visit may hit a cold Worker, and the free plan
 // allows 10 ms of CPU per request. Only hashes of tokens are stored.
 import { env } from "cloudflare:workers";
+import { redirect } from "react-router";
 
 const MINUTE = 60;
 const LINK_LIFETIME = 10 * MINUTE;
@@ -110,4 +111,12 @@ function readCookie(request: Request) {
   const prefix = `${cookieName(request)}=`;
   const pair = request.headers.get("cookie")?.split(/;\s*/).find((item) => item.startsWith(prefix));
   return pair?.slice(prefix.length) || null;
+}
+
+/** Call first in every admin loader and action. Other players get the same 404 as a missing page. */
+export async function requireGamemaster(request: Request) {
+  const player = await getPlayer(request);
+  if (!player) throw redirect("/sign-in");
+  if (!player.gamemaster) throw new Response(null, { status: 404 });
+  return player;
 }

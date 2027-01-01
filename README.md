@@ -4,7 +4,8 @@ A site where players find, follow and sign up for games. It runs on Cloudflare's
 (Workers and D1), with React Router. Sign-in is a small module of its own, `app/lib/auth.server.ts`,
 because the free plan allows only 10 ms of CPU per request.
 
-This is step 1: test pages that prove the site, database and sign-in work. They have no styling yet.
+So far: a public list of games, admin pages to manage them, and sign-in for the gamemaster.
+There is no styling yet, and players cannot sign up yet.
 
 ## Put it online the first time
 
@@ -35,7 +36,10 @@ npm run db:local
 npm run dev
 ```
 
-Sign-in links appear in the same terminal. Sign in as `gm@example.com`.
+Sign-in links appear in the same terminal. Sign in as `gm@example.com`, then choose **Manage games**.
+
+Run `npm test` and `npm run typecheck` before each deploy. The rules for games are in
+`app/lib/games.ts`, and the database work is in `app/lib/games.server.ts`.
 
 ## Later changes
 

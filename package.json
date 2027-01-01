@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "react-router dev",
     "preview": "react-router build --mode preview && vite preview --mode preview",
+    "test": "node --test --no-warnings \"tests/*.test.ts\"",
     "typecheck": "react-router typegen && tsc --noEmit",
     "db:local": "node scripts/migrate.mjs --local",
     "db:live": "node scripts/migrate.mjs",
