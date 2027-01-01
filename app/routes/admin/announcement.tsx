@@ -15,6 +15,7 @@ import {
   updateAnnouncement,
 } from "../../lib/announcements.server";
 import { requireGamemaster } from "../../lib/auth.server";
+import { announcementPost, DISCORD_RESULT, postToDiscord } from "../../lib/discord.server";
 import { sendEmails } from "../../lib/email.server";
 import { pageMeta } from "../../lib/site";
 import { formatTime } from "../../lib/time";
@@ -77,6 +78,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     case "retry":
       if (!announcement.sent_at) return refuse("This was not sent yet.");
       return (await deliver(env.DB, env.RESEND_API_KEY, announcement, origin)) ? { problems: null, done: "Sent." } : refuse(refused);
+    case "discord": {
+      // Messages to the players of one game stay between them.
+      if (announcement.audience !== "news") return refuse("Only news for everyone can go to Discord.");
+      if (announcement.game_status === "draft") return refuse("This game is a draft again, so players cannot open its page.");
+      const result = await postToDiscord(env.DISCORD_WEBHOOK_URL, announcementPost(announcement, origin));
+      return result === "failed" ? refuse(DISCORD_RESULT.failed) : { problems: null, done: DISCORD_RESULT[result] };
+    }
     case "delete":
       await deleteAnnouncementDraft(env.DB, announcement.id);
       return redirect("/admin/announcements");
@@ -165,6 +173,15 @@ export default function AnnouncementPage({ loaderData, actionData }: Route.Compo
           </>
         )}
       </section>
+
+      {announcement.audience === "news" && (
+        <Form method="post">
+          <button name="action" value="discord" className="button outline">
+            Post to Discord
+          </button>
+          <p className="hint">Posts the same text to your channel, once for each click. It does not send any email.</p>
+        </Form>
+      )}
 
       {!announcement.sent_at && (
         <>

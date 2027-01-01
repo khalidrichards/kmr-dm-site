@@ -6,7 +6,7 @@ because the free plan allows only 10 ms of CPU per request.
 
 So far: a public list of games, admin pages to manage them, sign-in by
 emailed link, player profiles, sign-up with a waitlist,
-and announcements by email.
+announcements by email, and posts to Discord.
 
 The live site is https://kmrgametable.com. Its address is `HOST` in `app/lib/site.ts`; the domain has
 to be in the same Cloudflare account. The older workers.dev address redirects to it.
@@ -18,7 +18,7 @@ You need Node.js 22.19 or newer (`node --version`).
 ```sh
 npm install
 npx cf auth login   # opens your browser to sign in to Cloudflare
-npm run setup       # asks for your email and Resend key, puts the site online, creates the database
+npm run setup       # asks for your email, Resend key and Discord webhook, puts the site online, creates the database
 ```
 
 Stay on the free plan. If Cloudflare asks for a card or offers Workers Paid, stop.
@@ -30,6 +30,13 @@ Sign-in links go out through [Resend](https://resend.com)'s free plan. Its API k
 to Cloudflare as a secret.
 
 Emails come from `FROM` in `app/lib/email.server.ts`. Its domain has to be verified in Resend.
+
+## Discord
+
+A game is posted to one Discord channel when it starts gauging interest, opens, changes date or is cancelled. In Discord, go to **Server Settings**,
+**Integrations**, **Webhooks** and create a webhook for the channel. Its URL is the `DISCORD_WEBHOOK_URL` line in
+`.env.live`. Anyone who has the URL can post there, so treat it like a password. The posts are written in
+`app/lib/discord.server.ts`.
 
 ## Work on this computer
 

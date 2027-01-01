@@ -3,7 +3,8 @@ import { Form, Link, redirect } from "react-router";
 import { GameForm, Problems } from "../../components/game-form";
 import { requireGamemaster } from "../../lib/auth.server";
 import { nextStatuses, problemsWith, readGameForm, STATUSES, type Status } from "../../lib/games";
-import { changeStatus, deleteDraft, getGame, updateGame } from "../../lib/games.server";
+import { canPost, dateNews, DISCORD_RESULT, gamePost, isNews, postToDiscord } from "../../lib/discord.server";
+import { changeStatus, deleteDraft, getGame, getPublicGame, updateGame } from "../../lib/games.server";
 import { notify } from "../../lib/notify.server";
 import { PLACES, PLAYER_EXPERIENCE } from "../../lib/profiles";
 import { fillSeats, getContacts, getRoster, takeInterestedToEmail, withdraw, type Roster } from "../../lib/signups.server";
@@ -27,10 +28,22 @@ async function load(params: { id: string }) {
   return game;
 }
 
+/** Posts what the public page shows right now. */
+async function post(request: Request, id: number, headline?: string) {
+  const game = await getPublicGame(env.DB, id);
+  if (!game || !canPost(game.status)) return "failed";
+  return postToDiscord(env.DISCORD_WEBHOOK_URL, gamePost(game, new URL(request.url).origin, headline));
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   await requireGamemaster(request);
   const game = await load(params);
-  return { game, roster: await getRoster(env.DB, game.id) };
+  return {
+    game,
+    roster: await getRoster(env.DB, game.id),
+    canPost: canPost(game.status),
+    news: nextStatuses(game.status).filter((status) => isNews(game.status, status)),
+  };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -42,6 +55,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (await deleteDraft(env.DB, current.id)) return redirect("/admin");
     return { problems: ["Only drafts can be deleted. Cancel the game instead."], saved: false };
   }
+  if (form.has("discord")) {
+    const result = await post(request, current.id);
+    return result === "failed" ? { problems: [DISCORD_RESULT.failed], saved: false } : { problems: [], saved: false, done: DISCORD_RESULT[result] };
+  }
   if (form.has("status")) {
     const status = String(form.get("status")) as Status;
     const problems = await changeStatus(env.DB, current, status);
@@ -52,6 +69,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (problems.length === 0 && status === "cancelled") {
       const { confirmed, waitlisted } = await getRoster(env.DB, current.id);
       notify(request, "cancelled", current, [...confirmed, ...waitlisted]);
+    }
+    if (problems.length === 0 && isNews(current.status, status) && (await post(request, current.id)) === "failed") {
+      return { problems: ["The status is saved, but Discord did not take the post. Try “Post to Discord” in a minute."], saved: true };
     }
     return { problems, saved: problems.length === 0 };
   }
@@ -66,11 +86,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (rejected.length === 0) {
     // More seats may let in the waitlist.
     notify(request, "promoted", { ...current, ...game }, await getContacts(env.DB, await fillSeats(env.DB, current.id)));
+    const headline = canPost(current.status) && current.status !== "cancelled" && dateNews(current.sessions, game.sessions);
+    if (headline && (await post(request, current.id, headline)) === "failed") {
+      return { problems: ["The changes are saved, but Discord did not take the post. Try “Post to Discord” in a minute."], saved: true };
+    }
   }
   return { problems: rejected, saved: rejected.length === 0 };
 }
 
-export default function EditGame({ loaderData: { game, roster }, actionData }: Route.ComponentProps) {
+export default function EditGame({ loaderData: { game, roster, canPost, news }, actionData }: Route.ComponentProps) {
   const playing = roster.confirmed.length + roster.waitlisted.length;
   const unemailed = game.status === "gauging" || game.status === "draft" ? roster.interested.length : 0;
   return (
@@ -83,6 +107,11 @@ export default function EditGame({ loaderData: { game, roster }, actionData }: R
       {actionData?.saved && (
         <p role="status" className="notice">
           Saved.
+        </p>
+      )}
+      {actionData && "done" in actionData && (
+        <p role="status" className="notice">
+          {actionData.done}
         </p>
       )}
 
@@ -105,11 +134,20 @@ export default function EditGame({ loaderData: { game, roster }, actionData }: R
                   <span className="hint">Emails interested players who have not heard yet.</span>
                 )}
                 {status === "cancelled" && playing > 0 && <span className="hint">Emails everyone who signed up.</span>}
+                {news.includes(status) && missing.length === 0 && <span className="hint">Posts to Discord.</span>}
                 {missing.length > 0 && <span className="hint">First: {missing.join(" ")}</span>}
               </Form>
             );
           })}
         </div>
+        {canPost && (
+          <Form method="post">
+            <button name="discord" value="post" className="button outline">
+              Post to Discord
+            </button>
+            <p className="hint">Posts the game as it is now.</p>
+          </Form>
+        )}
         {game.status === "draft" && (
           <details>
             <summary>Delete this draft</summary>
@@ -125,6 +163,9 @@ export default function EditGame({ loaderData: { game, roster }, actionData }: R
       <RosterList game={game} roster={roster} />
 
       <h2>Details</h2>
+      {canPost && game.status !== "cancelled" && (
+        <p className="hint">New dates are posted to Discord when you save. Players who signed up get no email, so write to them too.</p>
+      )}
       <GameForm key={game.id} game={game} button="Save changes" />
     </main>
   );

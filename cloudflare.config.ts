@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => ({
       }),
       GM_EMAIL: bindings.secret(),
       RESEND_API_KEY: bindings.secret(),
+      DISCORD_WEBHOOK_URL: bindings.secret(),
     },
   },
 }));

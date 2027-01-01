@@ -20,7 +20,7 @@ export default function Privacy() {
       <h2>Who sees it</h2>
       <p>
         Only Khalid sees your profile, email address and notes. Visitors see how many players signed up or are interested, but never
-        who. The location of a game is shown only to players who have a seat.
+        who. Games are also posted to Khalid's Discord server, without any player's details. The location of a game is shown only to players who have a seat.
       </p>
 
       <h2>Companies that handle it</h2>
