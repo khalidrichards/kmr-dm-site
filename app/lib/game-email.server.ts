@@ -5,7 +5,7 @@ import { dateLabels } from "./games.ts";
 import type { Contact } from "./signups.server.ts";
 import { formatHours, formatTime } from "./time.ts";
 
-export type News = "confirmed" | "waitlisted" | "promoted" | "opened" | "cancelled";
+export type News = "confirmed" | "waitlisted" | "promoted" | "opened" | "rescheduled" | "cancelled";
 
 export function gameEmail(news: News, game: Game, player: Contact, origin: string): Email {
   const { title } = game;
@@ -27,6 +27,10 @@ export function gameEmail(news: News, game: Game, player: Contact, origin: strin
     opened: {
       subject: `Sign-up is open: ${title}`,
       paragraphs: [`You showed interest in ${title}. Sign-up is now open, and seats go to whoever signs up first.`, dates(game)],
+    },
+    rescheduled: {
+      subject: `New date or time: ${title}`,
+      paragraphs: [`The schedule of ${title} has changed. You still have your seat.`, ...details, change],
     },
     cancelled: { subject: `Cancelled: ${title}`, paragraphs: [`Khalid has cancelled ${title}.`, dates(game)] },
   };

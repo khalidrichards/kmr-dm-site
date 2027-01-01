@@ -84,9 +84,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (problems) return { problems, saved: false };
   const rejected = await updateGame(env.DB, current, game);
   if (rejected.length === 0) {
+    const updated = { ...current, ...game };
+    const isLive = canPost(current.status) && current.status !== "cancelled";
+    const headline = isLive && dateNews(current.sessions, game.sessions);
+    // Before the waitlist moves up, because those players get the new dates with their seat.
+    if (headline) notify(request, "rescheduled", updated, (await getRoster(env.DB, current.id)).confirmed);
     // More seats may let in the waitlist.
-    notify(request, "promoted", { ...current, ...game }, await getContacts(env.DB, await fillSeats(env.DB, current.id)));
-    const headline = canPost(current.status) && current.status !== "cancelled" && dateNews(current.sessions, game.sessions);
+    notify(request, "promoted", updated, await getContacts(env.DB, await fillSeats(env.DB, current.id)));
     if (headline && (await post(request, current.id, headline)) === "failed") {
       return { problems: ["The changes are saved, but Discord did not take the post. Try “Post to Discord” in a minute."], saved: true };
     }
@@ -164,7 +168,7 @@ export default function EditGame({ loaderData: { game, roster, canPost, news }, 
 
       <h2>Details</h2>
       {canPost && game.status !== "cancelled" && (
-        <p className="hint">New dates are posted to Discord when you save. Players who signed up get no email, so write to them too.</p>
+        <p className="hint">When you save new dates, they are posted to Discord and emailed to everyone with a seat.</p>
       )}
       <GameForm key={game.id} game={game} button="Save changes" />
     </main>

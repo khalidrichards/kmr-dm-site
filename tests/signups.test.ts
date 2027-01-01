@@ -124,6 +124,7 @@ test("emails give the location only with a seat, and escape what people typed", 
   const write = async (news: Parameters<typeof gameEmail>[0]) => gameEmail(news, await game(), player, "https://s.example");
   assert.match((await write("confirmed")).text, /12 Secret St/);
   assert.match((await write("promoted")).text, /12 Secret St/);
+  assert.match((await write("rescheduled")).text, /has changed[^]*When: [^]*12 Secret St/);
   for (const news of ["waitlisted", "opened", "cancelled"] as const) {
     assert.doesNotMatch((await write(news)).text, /Secret/);
   }
