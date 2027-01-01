@@ -90,15 +90,17 @@ function Picture({ url }: { url: string }) {
   );
 }
 
-export function Seats({ count }: { count: number }) {
+/** One dot for each seat. A filled dot is taken. */
+export function Seats({ count, taken }: { count: number; taken: number }) {
+  const left = Math.max(0, count - taken);
   return (
     <div className="seats">
       <span aria-hidden="true">
         {Array.from({ length: count }, (_, index) => (
-          <i key={index} />
+          <i key={index} className={index < taken ? "taken" : undefined} />
         ))}
       </span>
-      {count} {count === 1 ? "seat" : "seats"}
+      {left === 0 ? "Full" : `${left} of ${count} ${count === 1 ? "seat" : "seats"} left`}
     </div>
   );
 }

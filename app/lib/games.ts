@@ -17,6 +17,7 @@ export const STATUSES = {
   cancelled: "Cancelled",
 } as const;
 export const MAX_SEATS = 6;
+export const MAX_NOTE = 1000;
 
 export type Kind = keyof typeof KINDS;
 export type Experience = keyof typeof EXPERIENCE;

@@ -5,7 +5,10 @@ A site where players find, follow and sign up for games. It runs on Cloudflare's
 because the free plan allows only 10 ms of CPU per request.
 
 So far: a public list of games, admin pages to manage them, sign-in by
-emailed link, and player profiles. Players cannot sign up for games yet.
+emailed link, player profiles, and sign-up with a waitlist.
+
+The live site is https://kmrgametable.com. Its address is `HOST` in `app/lib/site.ts`; the domain has
+to be in the same Cloudflare account. The older workers.dev address redirects to it.
 
 ## Put it online the first time
 
@@ -25,7 +28,7 @@ Sign-in links go out through [Resend](https://resend.com)'s free plan. Its API k
 `RESEND_API_KEY` line in `.env.live`, a file that stays on your computer. `npm run deploy` sends it
 to Cloudflare as a secret.
 
-Emails come from `ADDRESS` in `app/lib/email.server.ts`. Its domain has to be verified in Resend.
+Emails come from `FROM` in `app/lib/email.server.ts`. Its domain has to be verified in Resend.
 
 ## Work on this computer
 
@@ -38,7 +41,8 @@ npm run dev
 Sign-in links appear in the same terminal. Sign in as `gm@example.com`, then choose **Manage games**.
 
 Run `npm test` and `npm run typecheck` before each deploy. The rules for games are in
-`app/lib/games.ts`, and the database work is in `app/lib/games.server.ts`. All styles are in
+`app/lib/games.ts`, and the database work is in `app/lib/games.server.ts`
+and `app/lib/signups.server.ts`. All styles are in
 `app/app.css`. The font, Hanken Grotesk, is served from the site itself (`app/fonts`).
 
 ## Later changes

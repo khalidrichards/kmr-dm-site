@@ -1,19 +1,20 @@
 import { env } from "cloudflare:workers";
-import { Form, redirect } from "react-router";
+import { Form, Link, redirect } from "react-router";
 import { Problems } from "../components/game-form";
 import { requirePlayer, signOut } from "../lib/auth.server";
 import { LIMITS, PLACES, PLAYER_EXPERIENCE, readProfileForm } from "../lib/profiles";
 import { getProfile, saveProfile } from "../lib/profiles.server";
-import { pageMeta } from "../lib/site";
+import { listMine } from "../lib/signups.server";
+import { pageMeta, safeNext } from "../lib/site";
 import type { Route } from "./+types/profile";
 
 export const meta: Route.MetaFunction = () => pageMeta("Profile");
 
 export async function loader({ request }: Route.LoaderArgs) {
   const player = await requirePlayer(request);
-  const profile = await getProfile(env.DB, player.id);
+  const [profile, games] = await Promise.all([getProfile(env.DB, player.id), listMine(env.DB, player.id)]);
   if (!profile) throw redirect("/sign-in");
-  return { email: player.email, profile };
+  return { email: player.email, profile, games, next: safeNext(new URL(request.url).searchParams.get("next")) };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -23,10 +24,14 @@ export async function action({ request }: Route.ActionArgs) {
   const { profile, problems } = readProfileForm(form);
   if (problems) return { problems, saved: false };
   await saveProfile(env.DB, player.id, profile);
+  const next = safeNext(form.get("next"));
+  if (next) return redirect(next);
   return { problems: null, saved: true };
 }
 
-export default function ProfilePage({ loaderData: { email, profile }, actionData }: Route.ComponentProps) {
+const PLACE_IN_GAME = { confirmed: "you have a seat", waitlisted: "on the waitlist", interested: "interested" };
+
+export default function ProfilePage({ loaderData: { email, profile, games, next }, actionData }: Route.ComponentProps) {
   return (
     <main className="narrow">
       <h1>{profile.name ? "Your profile" : "Set up your profile"}</h1>
@@ -37,7 +42,20 @@ export default function ProfilePage({ loaderData: { email, profile }, actionData
           Saved.
         </p>
       )}
+      {games.length > 0 && (
+        <section className="box">
+          <strong>Your games</strong>
+          <ul className="plain">
+            {games.map((game) => (
+              <li key={game.id}>
+                <Link to={`/games/${game.id}`}>{game.title}</Link>, {PLACE_IN_GAME[game.seat]}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Form method="post" className="stack">
+        {next && <input type="hidden" name="next" value={next} />}
         <label className="field">
           Display name
           <input name="name" defaultValue={profile.name} required maxLength={LIMITS.name} autoComplete="nickname" />

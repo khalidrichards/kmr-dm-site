@@ -4,6 +4,9 @@ import { GameForm, Problems } from "../../components/game-form";
 import { requireGamemaster } from "../../lib/auth.server";
 import { nextStatuses, problemsWith, readGameForm, STATUSES, type Status } from "../../lib/games";
 import { changeStatus, deleteDraft, getGame, updateGame } from "../../lib/games.server";
+import { notify } from "../../lib/notify.server";
+import { PLACES, PLAYER_EXPERIENCE } from "../../lib/profiles";
+import { fillSeats, getContacts, getRoster, takeInterestedToEmail, withdraw, type Roster } from "../../lib/signups.server";
 import { pageMeta } from "../../lib/site";
 import type { Route } from "./+types/edit-game";
 
@@ -26,7 +29,8 @@ async function load(params: { id: string }) {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   await requireGamemaster(request);
-  return { game: await load(params) };
+  const game = await load(params);
+  return { game, roster: await getRoster(env.DB, game.id) };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -39,16 +43,36 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { problems: ["Only drafts can be deleted. Cancel the game instead."], saved: false };
   }
   if (form.has("status")) {
-    const problems = await changeStatus(env.DB, current, String(form.get("status")) as Status);
+    const status = String(form.get("status")) as Status;
+    const problems = await changeStatus(env.DB, current, status);
+    if (problems.length === 0 && status === "open") {
+      notify(request, "opened", current, await takeInterestedToEmail(env.DB, current.id));
+      notify(request, "promoted", current, await getContacts(env.DB, await fillSeats(env.DB, current.id)));
+    }
+    if (problems.length === 0 && status === "cancelled") {
+      const { confirmed, waitlisted } = await getRoster(env.DB, current.id);
+      notify(request, "cancelled", current, [...confirmed, ...waitlisted]);
+    }
     return { problems, saved: problems.length === 0 };
+  }
+  if (form.has("remove")) {
+    const promoted = await withdraw(env.DB, current.id, Number(form.get("remove")));
+    notify(request, "promoted", current, await getContacts(env.DB, promoted));
+    return { problems: [], saved: true };
   }
   const { game, problems } = readGameForm(form);
   if (problems) return { problems, saved: false };
   const rejected = await updateGame(env.DB, current, game);
+  if (rejected.length === 0) {
+    // More seats may let in the waitlist.
+    notify(request, "promoted", { ...current, ...game }, await getContacts(env.DB, await fillSeats(env.DB, current.id)));
+  }
   return { problems: rejected, saved: rejected.length === 0 };
 }
 
-export default function EditGame({ loaderData: { game }, actionData }: Route.ComponentProps) {
+export default function EditGame({ loaderData: { game, roster }, actionData }: Route.ComponentProps) {
+  const playing = roster.confirmed.length + roster.waitlisted.length;
+  const unemailed = game.status === "gauging" || game.status === "draft" ? roster.interested.length : 0;
   return (
     <main className="form-page game-page">
       <Link to="/admin" className="back">
@@ -77,6 +101,10 @@ export default function EditGame({ loaderData: { game }, actionData }: Route.Com
                 <button name="status" value={status} disabled={missing.length > 0} className="button outline">
                   {status === "closed" && game.status === "finished" ? "Undo finished" : ACTIONS[status]}
                 </button>
+                {status === "open" && missing.length === 0 && unemailed > 0 && (
+                  <span className="hint">Emails interested players who have not heard yet.</span>
+                )}
+                {status === "cancelled" && playing > 0 && <span className="hint">Emails everyone who signed up.</span>}
                 {missing.length > 0 && <span className="hint">First: {missing.join(" ")}</span>}
               </Form>
             );
@@ -94,8 +122,57 @@ export default function EditGame({ loaderData: { game }, actionData }: Route.Com
         )}
       </section>
 
+      <RosterList game={game} roster={roster} />
+
       <h2>Details</h2>
       <GameForm key={game.id} game={game} button="Save changes" />
     </main>
+  );
+}
+
+function RosterList({ game, roster }: { game: { seats: number; status: Status }; roster: Roster }) {
+  const groups = [
+    { title: `Seats (${roster.confirmed.length} of ${game.seats})`, people: roster.confirmed, removable: true },
+    { title: "Waitlist", people: roster.waitlisted, removable: true },
+    { title: "Interested", people: roster.interested, removable: false },
+    { title: "Withdrew or removed", people: roster.withdrawn, removable: false },
+  ].filter((group) => group.people.length > 0);
+  const canRemove = game.status === "open" || game.status === "closed";
+  return (
+    <section className="roster">
+      <h2>Players</h2>
+      {groups.length === 0 && <p>Nobody yet.</p>}
+      {groups.map(({ title, people, removable }) => (
+        <div key={title} className="roster">
+          <h3>{title}</h3>
+          {people.map((person) => (
+            <div key={person.id} className="person">
+              <div>
+                <strong>{person.name}</strong> {person.pronouns && `(${person.pronouns})`}{" "}
+                <a href={`mailto:${person.email}`}>{person.email}</a>
+                <p className="hint">
+                  {person.experience && PLAYER_EXPERIENCE[person.experience]}
+                  {person.place && ` · ${PLACES[person.place]}`}
+                </p>
+                {person.note && <p className="pre-line">{person.note}</p>}
+              </div>
+              {removable && canRemove && (
+                <details>
+                  <summary>Remove</summary>
+                  <Form method="post">
+                    <button name="remove" value={person.id} className="button outline">
+                      Remove {person.name}
+                    </button>
+                  </Form>
+                </details>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+      {canRemove && roster.confirmed.length > 0 && (
+        <p className="hint">Removing someone does not email them. A freed seat goes to the first person on the waitlist, who gets an email.</p>
+      )}
+    </section>
   );
 }

@@ -58,6 +58,7 @@ const Cards = ({ games, now }: { games: GameSummary[]; now: number }) => (
 );
 
 function Card({ game, now }: { game: GameSummary; now: number }) {
+  const label = game.status === "open" ? "View and sign up" : game.status === "gauging" ? "Show interest" : "View game";
   return (
     <article className="card">
       <GameCover game={game} now={now} />
@@ -78,11 +79,11 @@ function Card({ game, now }: { game: GameSummary; now: number }) {
           <Link
             to={`/games/${game.id}`}
             className={game.status === "open" ? "button" : "button outline"}
-            aria-label={`View game: ${game.title}`}
+            aria-label={`${label}: ${game.title}`}
           >
-            View game
+            {label}
           </Link>
-          {(game.status === "open" || game.status === "gauging") && <Seats count={game.seats} />}
+          {game.status === "open" && <Seats count={game.seats} taken={game.taken} />}
         </div>
       </div>
     </article>

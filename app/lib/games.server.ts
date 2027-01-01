@@ -4,8 +4,10 @@ import { nextStatuses, problemsWith, STATUSES, type GameDetails, type Session, t
 
 export type Game = GameDetails & { id: number; status: Status };
 export type PublicGame = Omit<Game, "location">;
+/** `taken` counts confirmed players. Who they are stays private. */
+export type GamePageData = PublicGame & { taken: number };
 /** For lists. The description is cut short, because cards only show its first lines. */
-export type GameSummary = PublicGame & { next_session: number | null };
+export type GameSummary = PublicGame & { next_session: number | null; taken: number };
 
 const PUBLIC_COLUMNS =
   "id, title, kind, status, system, description, experience, content_warnings, cover_image_url, seats";
@@ -17,6 +19,7 @@ async function summaries(db: D1Database, where: string) {
     db
       .prepare(
         `SELECT ${PUBLIC_COLUMNS.replace("description", "substr(description, 1, 400) AS description")},
+           (SELECT count(*) FROM registrations WHERE game_id = games.id AND status = 'confirmed') AS taken,
            (SELECT min(starts_at) FROM game_sessions WHERE game_id = games.id AND starts_at > ?) AS next_session
          FROM games WHERE ${where}
          ORDER BY next_session IS NULL, next_session, id DESC`,
@@ -48,7 +51,23 @@ async function load<T>(db: D1Database, columns: string, where: string, id: numbe
 
 export const getGame = (db: D1Database, id: number) => load<Game>(db, `${PUBLIC_COLUMNS}, location`, "true", id);
 export const getPublicGame = (db: D1Database, id: number) =>
-  load<PublicGame>(db, PUBLIC_COLUMNS, "status <> 'draft'", id);
+  load<GamePageData>(
+    db,
+    `${PUBLIC_COLUMNS}, (SELECT count(*) FROM registrations WHERE game_id = games.id AND status = 'confirmed') AS taken`,
+    "status <> 'draft'",
+    id,
+  );
+
+async function countSignups(db: D1Database, id: number) {
+  const row = await db
+    .prepare(
+      `SELECT count(*) FILTER (WHERE status = 'confirmed') AS confirmed,
+         count(*) FILTER (WHERE status <> 'withdrawn') AS total FROM registrations WHERE game_id = ?`,
+    )
+    .bind(id)
+    .first<{ confirmed: number; total: number }>();
+  return row!;
+}
 
 export async function createGame(db: D1Database, game: GameDetails) {
   const row = await db
@@ -69,6 +88,8 @@ export async function updateGame(db: D1Database, current: Game, game: GameDetail
   if (problems.length > 0) {
     return [...problems, `Or change the status first: this one is "${STATUSES[current.status]}", which needs these.`];
   }
+  const { confirmed } = await countSignups(db, current.id);
+  if (game.seats < confirmed) return [`${confirmed} players have a seat. Remove someone before lowering the seats.`];
   // The batch is one transaction. The game itself goes last, because the
   // database checks there that an open game still has a date.
   await db.batch([
@@ -88,10 +109,18 @@ export async function changeStatus(db: D1Database, game: Game, status: Status) {
   if (!nextStatuses(game.status).includes(status)) return ["That status change is not allowed. Reload the page and try again."];
   const problems = problemsWith(status, game);
   if (problems.length > 0) return problems;
-  const { meta } = await db
-    .prepare("UPDATE games SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
-    .bind(status, now(), game.id, game.status)
-    .run();
+  if (status === "gauging" && (await countSignups(db, game.id)).total > 0) {
+    return ["Players have already signed up. Close the sign-up or cancel the game instead."];
+  }
+  const [{ meta }] = await db.batch([
+    db
+      .prepare("UPDATE games SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
+      .bind(status, now(), game.id, game.status),
+    // A cancelled game that goes back to draft starts over without players.
+    db
+      .prepare("DELETE FROM registrations WHERE game_id = ?1 AND (SELECT status FROM games WHERE id = ?1) = 'draft'")
+      .bind(game.id),
+  ]);
   return meta.changes ? [] : ["The game changed in the meantime. Reload the page and try again."];
 }
 

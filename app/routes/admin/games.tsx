@@ -38,6 +38,7 @@ export default function AdminGames({ loaderData: { games } }: Route.ComponentPro
               <th>Status</th>
               <th>Type</th>
               <th>Next date</th>
+              <th>Seats taken</th>
             </tr>
           </thead>
           <tbody>
@@ -49,6 +50,9 @@ export default function AdminGames({ loaderData: { games } }: Route.ComponentPro
                 <td>{STATUSES[game.status]}</td>
                 <td>{KINDS[game.kind]}</td>
                 <td>{game.next_session ? formatTime(game.next_session) : game.sessions.length ? "All in the past" : "TBD"}</td>
+                <td>
+                  {game.taken} of {game.seats} seats
+                </td>
               </tr>
             ))}
           </tbody>

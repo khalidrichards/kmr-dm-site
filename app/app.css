@@ -297,6 +297,9 @@ main.game-page {
   border: 2px solid var(--ink);
   border-radius: 50%;
 }
+.seats i.taken {
+  background: var(--ink);
+}
 
 /* Cover with the date tile over it */
 .cover {
@@ -433,6 +436,11 @@ main.game-page {
   padding: 16px 18px;
   line-height: 1.45;
 }
+.panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 .panel {
   flex: 1 1 320px;
   min-width: 0;
@@ -562,6 +570,7 @@ legend {
 }
 .status-actions form {
   display: flex;
+  align-items: flex-start;
   flex-direction: column;
   gap: 4px;
   max-width: 260px;
@@ -609,6 +618,32 @@ td {
     padding: 2px 0;
     border: 0;
   }
+}
+.plain {
+  margin: 0;
+  padding-left: 20px;
+}
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.roster h3 {
+  margin: 8px 0 0;
+  font-size: 18px;
+}
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.person > div {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 .player {
   display: flex;

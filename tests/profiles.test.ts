@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sendEmail, signInEmail } from "../app/lib/email.server.ts";
+import { sendEmails, signInEmail } from "../app/lib/email.server.ts";
 import { readProfileForm } from "../app/lib/profiles.ts";
 import { getProfile, listPlayers, saveProfile } from "../app/lib/profiles.server.ts";
 import { testDatabase } from "./d1.ts";
@@ -39,15 +39,15 @@ test("email goes to Resend, and a refusal is reported", async (t) => {
   t.mock.method(console, "error", () => {});
   const email = signInEmail("sam@x.com", "https://site.example/sign-in/confirm?token=abc");
   const mock = t.mock.method(globalThis, "fetch", async () => new Response("{}"));
-  assert.equal(await sendEmail("key", email), true);
+  assert.equal(await sendEmails("key", [email]), true);
   const [url, options] = mock.mock.calls[0].arguments as [string, RequestInit];
-  assert.equal(url, "https://api.resend.com/emails");
+  assert.equal(url, "https://api.resend.com/emails/batch");
   assert.equal(new Headers(options.headers).get("authorization"), "Bearer key");
-  const body = JSON.parse(String(options.body));
+  const [body] = JSON.parse(String(options.body));
   assert.deepEqual(body.to, ["sam@x.com"]);
   assert.ok(body.text.includes("token=abc") && body.html.includes("token=abc"));
   mock.mock.mockImplementation(async () => new Response("no", { status: 403 }));
-  assert.equal(await sendEmail("key", email), false);
+  assert.equal(await sendEmails("key", [email]), false);
   mock.mock.mockImplementation(async () => Promise.reject(new Error("offline")));
-  assert.equal(await sendEmail("key", email), false);
+  assert.equal(await sendEmails("key", [email]), false);
 });

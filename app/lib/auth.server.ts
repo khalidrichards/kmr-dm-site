@@ -3,7 +3,7 @@
 // allows 10 ms of CPU per request. Only hashes of tokens are stored.
 import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
-import { sendEmail, signInEmail } from "./email.server";
+import { sendEmails, signInEmail } from "./email.server";
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
@@ -32,7 +32,11 @@ function toHex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function requestLink(request: Request, rawEmail: string): Promise<"ok" | "invalid" | "limited" | "failed"> {
+export async function requestLink(
+  request: Request,
+  rawEmail: string,
+  next: string | null,
+): Promise<"ok" | "invalid" | "limited" | "failed"> {
   const email = normalize(rawEmail);
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "invalid";
 
@@ -65,13 +69,14 @@ export async function requestLink(request: Request, rawEmail: string): Promise<"
 
   const url = new URL("/sign-in/confirm", request.url);
   url.searchParams.set("token", token);
+  if (next) url.searchParams.set("next", next);
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey) {
     // As on your own computer.
     console.log(`Sign-in link: ${url}`);
     return "ok";
   }
-  if (await sendEmail(apiKey, signInEmail(email, url.href))) return "ok";
+  if (await sendEmails(apiKey, [signInEmail(email, url.href)])) return "ok";
   // A link nobody received should not count towards the limits.
   await env.DB.prepare("DELETE FROM sign_in_links WHERE token_hash = ?").bind(tokenHash).run();
   return "failed";

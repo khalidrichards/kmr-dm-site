@@ -1,6 +1,6 @@
 import { Form } from "react-router";
 import { requestLink } from "../lib/auth.server";
-import { pageMeta } from "../lib/site";
+import { pageMeta, safeNext } from "../lib/site";
 import type { Route } from "./+types/sign-in";
 
 export const meta: Route.MetaFunction = () => pageMeta("Sign in");
@@ -12,17 +12,22 @@ const MESSAGES = {
   failed: "The email could not be sent. Try again in a few minutes.",
 };
 
-export async function action({ request }: Route.ActionArgs) {
-  const form = await request.formData();
-  return { message: MESSAGES[await requestLink(request, String(form.get("email") ?? ""))] };
+export function loader({ request }: Route.LoaderArgs) {
+  return { next: safeNext(new URL(request.url).searchParams.get("next")) };
 }
 
-export default function SignIn({ actionData }: Route.ComponentProps) {
+export async function action({ request }: Route.ActionArgs) {
+  const form = await request.formData();
+  return { message: MESSAGES[await requestLink(request, String(form.get("email") ?? ""), safeNext(form.get("next")))] };
+}
+
+export default function SignIn({ loaderData: { next }, actionData }: Route.ComponentProps) {
   return (
     <main className="narrow">
       <h1>Sign in</h1>
       <p>Enter your email and you will get a link that signs you in. There is no password.</p>
       <Form method="post" className="stack">
+        {next && <input type="hidden" name="next" value={next} />}
         <label className="field">
           Email <input type="email" name="email" autoComplete="email" required />
         </label>
