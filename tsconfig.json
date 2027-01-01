@@ -1,0 +1,16 @@
+{
+  "include": ["app", "workers", "vite.config.ts", "react-router.config.ts", "cloudflare.config.ts", ".react-router/types", ".cloudflare/types"],
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "rootDirs": [".", "./.react-router/types"],
+    "types": ["vite/client", "node"]
+  }
+}
