@@ -46,3 +46,26 @@ export function formatLength(minutes: number) {
   const hours = minutes / 60;
   return `${hours} ${hours === 1 ? "hour" : "hours"}`;
 }
+
+const format = (options: Intl.DateTimeFormatOptions) => {
+  const formatter = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, ...options });
+  return (seconds: number) => formatter.format(seconds * 1000);
+};
+export const formatWeekday = format({ weekday: "short" });
+export const formatLongWeekday = format({ weekday: "long" });
+export const formatDayOfMonth = format({ day: "numeric" });
+export const formatMonth = format({ month: "short" });
+export const formatYear = format({ year: "numeric" });
+export const formatDay = format({ month: "short", day: "numeric" });
+export const formatLongDay = format({ month: "long", day: "numeric" });
+const clock = format({ hour: "numeric", minute: "2-digit" });
+
+/** "7 to 10 pm ET", "11:30 am to 3 pm ET" */
+export function formatHours(start: number, minutes: number) {
+  const [from, to] = [start, start + minutes * 60].map((seconds) => {
+    const [time, half] = clock(seconds).split(/\s/);
+    return { time: time.replace(":00", ""), half: half.toLowerCase() };
+  });
+  const sameHalf = from.half === to.half && minutes < 12 * 60;
+  return `${from.time}${sameHalf ? "" : ` ${from.half}`} to ${to.time} ${to.half} ET`;
+}

@@ -1,6 +1,9 @@
 import { Form, Link, redirect } from "react-router";
 import { confirmLink } from "../lib/auth.server";
+import { pageMeta } from "../lib/site";
 import type { Route } from "./+types/confirm";
+
+export const meta: Route.MetaFunction = () => pageMeta("Finish signing in");
 
 // Opening the link only shows a button. Mail scanners that open links
 // automatically therefore cannot use it up.
@@ -21,19 +24,19 @@ export const headers = () => ({ "referrer-policy": "same-origin", "cache-control
 export default function Confirm({ loaderData, actionData }: Route.ComponentProps) {
   if (actionData?.failed) {
     return (
-      <main>
+      <main className="narrow">
         <h1>That link no longer works</h1>
         <p>It has expired or was already used.</p>
-        <Link to="/sign-in">Get a new link</Link>
+        <Link to="/sign-in" className="button">Get a new link</Link>
       </main>
     );
   }
   return (
-    <main>
+    <main className="narrow">
       <h1>Finish signing in</h1>
-      <Form method="post">
+      <Form method="post" className="stack">
         <input type="hidden" name="token" value={loaderData.token} />
-        <button>Sign in</button>
+        <button className="button">Sign in</button>
       </Form>
     </main>
   );

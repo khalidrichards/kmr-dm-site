@@ -4,7 +4,10 @@ import { GameForm, Problems } from "../../components/game-form";
 import { requireGamemaster } from "../../lib/auth.server";
 import { nextStatuses, problemsWith, readGameForm, STATUSES, type Status } from "../../lib/games";
 import { changeStatus, deleteDraft, getGame, updateGame } from "../../lib/games.server";
+import { pageMeta } from "../../lib/site";
 import type { Route } from "./+types/edit-game";
+
+export const meta: Route.MetaFunction = ({ loaderData }) => pageMeta(`Edit ${loaderData?.game.title ?? "game"}`);
 
 const ACTIONS: Record<Status, string> = {
   draft: "Move back to draft",
@@ -47,37 +50,43 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export default function EditGame({ loaderData: { game }, actionData }: Route.ComponentProps) {
   return (
-    <main>
-      <p>
-        <Link to="/admin">All games</Link>
-      </p>
+    <main className="form-page game-page">
+      <Link to="/admin" className="back">
+        Manage games
+      </Link>
       <h1>{game.title}</h1>
       <Problems list={actionData?.problems} />
-      {actionData?.saved && <p role="status">Saved.</p>}
+      {actionData?.saved && (
+        <p role="status" className="notice">
+          Saved.
+        </p>
+      )}
 
-      <section>
+      <section className="status-box">
         <h2>Status: {STATUSES[game.status]}</h2>
         {game.status !== "draft" && (
           <p>
             <Link to={`/games/${game.id}`}>See the public page</Link>
           </p>
         )}
-        {nextStatuses(game.status).map((status) => {
-          const missing = problemsWith(status, game);
-          return (
-            <Form method="post" key={status}>
-              <button name="status" value={status} disabled={missing.length > 0}>
-                {status === "closed" && game.status === "finished" ? "Undo finished" : ACTIONS[status]}
-              </button>{" "}
-              {missing.length > 0 && <small>First: {missing.join(" ")}</small>}
-            </Form>
-          );
-        })}
+        <div className="status-actions">
+          {nextStatuses(game.status).map((status) => {
+            const missing = problemsWith(status, game);
+            return (
+              <Form method="post" key={status}>
+                <button name="status" value={status} disabled={missing.length > 0} className="button outline">
+                  {status === "closed" && game.status === "finished" ? "Undo finished" : ACTIONS[status]}
+                </button>
+                {missing.length > 0 && <span className="hint">First: {missing.join(" ")}</span>}
+              </Form>
+            );
+          })}
+        </div>
         {game.status === "draft" && (
           <details>
             <summary>Delete this draft</summary>
             <Form method="post">
-              <button name="delete" value="yes">
+              <button name="delete" value="yes" className="button outline">
                 Delete for good
               </button>
             </Form>

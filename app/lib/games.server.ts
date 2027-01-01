@@ -4,10 +4,8 @@ import { nextStatuses, problemsWith, STATUSES, type GameDetails, type Session, t
 
 export type Game = GameDetails & { id: number; status: Status };
 export type PublicGame = Omit<Game, "location">;
-export type GameSummary = Pick<Game, "id" | "title" | "kind" | "status" | "system" | "seats" | "cover_image_url"> & {
-  next_session: number | null;
-  session_count: number;
-};
+/** For lists. The description is cut short, because cards only show its first lines. */
+export type GameSummary = PublicGame & { next_session: number | null };
 
 const PUBLIC_COLUMNS =
   "id, title, kind, status, system, description, experience, content_warnings, cover_image_url, seats";
@@ -15,17 +13,25 @@ const PUBLIC_COLUMNS =
 const now = () => Math.floor(Date.now() / 1000);
 
 async function summaries(db: D1Database, where: string) {
-  const { results } = await db
-    .prepare(
-      `SELECT id, title, kind, status, system, seats, cover_image_url,
-         (SELECT min(starts_at) FROM game_sessions WHERE game_id = games.id AND starts_at > ?) AS next_session,
-         (SELECT count(*) FROM game_sessions WHERE game_id = games.id) AS session_count
-       FROM games WHERE ${where}
-       ORDER BY next_session IS NULL, next_session, id DESC`,
-    )
-    .bind(now())
-    .all<GameSummary>();
-  return results;
+  const [games, sessions] = await db.batch([
+    db
+      .prepare(
+        `SELECT ${PUBLIC_COLUMNS.replace("description", "substr(description, 1, 400) AS description")},
+           (SELECT min(starts_at) FROM game_sessions WHERE game_id = games.id AND starts_at > ?) AS next_session
+         FROM games WHERE ${where}
+         ORDER BY next_session IS NULL, next_session, id DESC`,
+      )
+      .bind(now()),
+    db.prepare(
+      `SELECT game_id, starts_at, minutes FROM game_sessions
+       WHERE game_id IN (SELECT id FROM games WHERE ${where}) ORDER BY starts_at`,
+    ),
+  ]);
+  const rows = sessions.results as (Session & { game_id: number })[];
+  return (games.results as Omit<GameSummary, "sessions">[]).map((game) => ({
+    ...game,
+    sessions: rows.filter((row) => row.game_id === game.id).map(({ starts_at, minutes }) => ({ starts_at, minutes })),
+  }));
 }
 
 export const listAllGames = (db: D1Database) => summaries(db, "true");

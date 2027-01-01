@@ -3,8 +3,11 @@ import { Link } from "react-router";
 import { requireGamemaster } from "../../lib/auth.server";
 import { KINDS, STATUSES } from "../../lib/games";
 import { listAllGames } from "../../lib/games.server";
+import { pageMeta } from "../../lib/site";
 import { formatTime } from "../../lib/time";
 import type { Route } from "./+types/games";
+
+export const meta: Route.MetaFunction = () => pageMeta("Manage games");
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireGamemaster(request);
@@ -14,14 +17,16 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function AdminGames({ loaderData: { games } }: Route.ComponentProps) {
   return (
     <main>
-      <h1>Manage games</h1>
-      <p>
-        <Link to="/admin/games/new">New game</Link>
-      </p>
+      <div className="title-row">
+        <h1>Manage games</h1>
+        <Link to="/admin/games/new" className="button">
+          New game
+        </Link>
+      </div>
       {games.length === 0 ? (
         <p>No games yet.</p>
       ) : (
-        <table>
+        <table className="admin-games">
           <thead>
             <tr>
               <th>Title</th>
@@ -38,7 +43,7 @@ export default function AdminGames({ loaderData: { games } }: Route.ComponentPro
                 </td>
                 <td>{STATUSES[game.status]}</td>
                 <td>{KINDS[game.kind]}</td>
-                <td>{game.next_session ? formatTime(game.next_session) : game.session_count ? "All in the past" : "TBD"}</td>
+                <td>{game.next_session ? formatTime(game.next_session) : game.sessions.length ? "All in the past" : "TBD"}</td>
               </tr>
             ))}
           </tbody>

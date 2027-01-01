@@ -1,6 +1,9 @@
 import { Form } from "react-router";
 import { requestLink } from "../lib/auth.server";
+import { pageMeta } from "../lib/site";
 import type { Route } from "./+types/sign-in";
+
+export const meta: Route.MetaFunction = () => pageMeta("Sign in");
 
 const MESSAGES = {
   ok: "If that address can sign in, a link is on its way.",
@@ -15,15 +18,20 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function SignIn({ actionData }: Route.ComponentProps) {
   return (
-    <main>
+    <main className="narrow">
       <h1>Sign in</h1>
-      <Form method="post">
-        <label>
+      <p>Enter your email and you will get a link that signs you in. There is no password.</p>
+      <Form method="post" className="stack">
+        <label className="field">
           Email <input type="email" name="email" autoComplete="email" required />
-        </label>{" "}
-        <button>Send me a link</button>
+        </label>
+        <button className="button">Send me a link</button>
       </Form>
-      {actionData && <p role="status">{actionData.message}</p>}
+      {actionData && (
+        <p role="status" className="notice">
+          {actionData.message}
+        </p>
+      )}
     </main>
   );
 }

@@ -1,5 +1,5 @@
 // What a game is, and the rules about it. Nothing here touches the database.
-import { fromLocalInput } from "./time.ts";
+import { formatDay, formatHours, formatLongDay, formatLongWeekday, formatWeekday, fromLocalInput } from "./time.ts";
 
 export const KINDS = { "one-shot": "One-shot", campaign: "Campaign" } as const;
 export const EXPERIENCE = {
@@ -109,4 +109,29 @@ export function readGameForm(form: FormData): { game: GameDetails; problems: nul
       sessions,
     },
   };
+}
+
+/** How long a game runs: "One session", "10 Thursdays, to April 1", "3 sessions, to May 20". */
+export function describeLength(kind: Kind, sessions: Session[]) {
+  if (kind === "one-shot") return "One session";
+  if (sessions.length === 0) return "Several sessions";
+  if (sessions.length === 1) return "One date set so far";
+  const weekday = sharedWeekday(sessions);
+  return `${sessions.length} ${weekday ? `${weekday}s` : "sessions"}, to ${formatLongDay(sessions.at(-1)!.starts_at).replace(" ", "\u00a0")}`;
+}
+
+/** One label for each session. It names the weekday or the time only when they differ between sessions. */
+export function dateLabels(sessions: Session[]) {
+  const hours = sessions.map((session) => formatHours(session.starts_at, session.minutes));
+  const sameHours = new Set(hours).size === 1;
+  const sameWeekday = sharedWeekday(sessions) !== null;
+  return sessions.map(({ starts_at }, index) => {
+    const day = sameWeekday ? formatDay(starts_at) : `${formatWeekday(starts_at)}, ${formatDay(starts_at)}`;
+    return sameHours ? day : `${day}, ${hours[index]}`;
+  });
+}
+
+function sharedWeekday(sessions: Session[]) {
+  const weekdays = new Set(sessions.map((session) => formatLongWeekday(session.starts_at)));
+  return weekdays.size === 1 ? [...weekdays][0] : null;
 }

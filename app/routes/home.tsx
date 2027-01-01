@@ -1,49 +1,90 @@
 import { env } from "cloudflare:workers";
+import { useState } from "react";
 import { Link } from "react-router";
-import { KINDS, STATUSES, type Status } from "../lib/games";
+import { GameCover, Seats } from "../components/game-cover";
+import { describeLength, EXPERIENCE, type Kind } from "../lib/games";
 import { listPublicGames, type GameSummary } from "../lib/games.server";
-import { formatTime } from "../lib/time";
 import type { Route } from "./+types/home";
 
-const SECTIONS: { title: string; statuses: Status[] }[] = [
-  { title: "Open for sign-up", statuses: ["open"] },
-  { title: "Gauging interest", statuses: ["gauging"] },
-  { title: "Closed for sign-up", statuses: ["closed"] },
-  { title: "Past and cancelled", statuses: ["finished", "cancelled"] },
+const FILTERS: { label: string; kind: Kind | null }[] = [
+  { label: "All games", kind: null },
+  { label: "One-shots", kind: "one-shot" },
+  { label: "Campaigns", kind: "campaign" },
 ];
 
 export async function loader() {
-  return { games: await listPublicGames(env.DB) };
+  return { games: await listPublicGames(env.DB), now: Math.floor(Date.now() / 1000) };
 }
 
-export default function Home({ loaderData: { games } }: Route.ComponentProps) {
+const isOver = (game: GameSummary) => game.status === "finished" || game.status === "cancelled";
+
+export default function Home({ loaderData: { games, now } }: Route.ComponentProps) {
+  const [kind, setKind] = useState<Kind | null>(null);
+  const shown = games.filter((game) => !kind || game.kind === kind);
+  const upcoming = shown.filter((game) => !isOver(game));
+  const past = shown.filter(isOver);
   return (
-    <main>
-      <h1>KMR games</h1>
-      {games.length === 0 && <p>No games yet. Check back soon.</p>}
-      {SECTIONS.map(({ title, statuses }) => {
-        const shown = games.filter((game) => statuses.includes(game.status));
-        if (shown.length === 0) return null;
-        return (
-          <section key={title}>
-            <h2>{title}</h2>
-            <ul>
-              {shown.map((game) => (
-                <li key={game.id}>
-                  <Link to={`/games/${game.id}`}>{game.title}</Link> <Summary game={game} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+    <main className="game-list">
+      <div className="title-row">
+        <div>
+          <h1>Upcoming games</h1>
+          <p className="hint">Times are Eastern.</p>
+        </div>
+        <div className="filters" role="group" aria-label="Filter games">
+          {FILTERS.map((filter) => (
+            <button key={filter.label} type="button" aria-pressed={kind === filter.kind} onClick={() => setKind(filter.kind)}>
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {upcoming.length > 0 ? <Cards games={upcoming} now={now} /> : <p>Nothing here right now. Check back soon.</p>}
+      {past.length > 0 && (
+        <>
+          <h2>Past and cancelled</h2>
+          <Cards games={past} now={now} />
+        </>
+      )}
     </main>
   );
 }
 
-function Summary({ game }: { game: GameSummary }) {
-  const facts = [KINDS[game.kind], game.system, `${game.seats} seats`];
-  if (game.status === "finished" || game.status === "cancelled") facts.push(STATUSES[game.status]);
-  else facts.push(game.next_session ? formatTime(game.next_session) : "Date TBD");
-  return <span>{facts.filter(Boolean).join(" · ")}</span>;
+const Cards = ({ games, now }: { games: GameSummary[]; now: number }) => (
+  <div className="cards">
+    {games.map((game) => (
+      <Card key={game.id} game={game} now={now} />
+    ))}
+  </div>
+);
+
+function Card({ game, now }: { game: GameSummary; now: number }) {
+  return (
+    <article className="card">
+      <GameCover game={game} now={now} />
+      <div className="card-body">
+        <h2 className="card-title">{game.title}</h2>
+        <p className="card-description">{game.description}</p>
+        <dl className="facts">
+          <dt>Length</dt>
+          <dd>{describeLength(game.kind, game.sessions)}</dd>
+          <dt>System</dt>
+          <dd>{game.system || "Not decided yet"}</dd>
+          <dt>Experience</dt>
+          <dd>{EXPERIENCE[game.experience]}</dd>
+          <dt>Content warnings</dt>
+          <dd>{game.content_warnings || "None listed"}</dd>
+        </dl>
+        <div className="card-end">
+          <Link
+            to={`/games/${game.id}`}
+            className={game.status === "open" ? "button" : "button outline"}
+            aria-label={`View game: ${game.title}`}
+          >
+            View game
+          </Link>
+          {(game.status === "open" || game.status === "gauging") && <Seats count={game.seats} />}
+        </div>
+      </div>
+    </article>
+  );
 }

@@ -1,6 +1,9 @@
 import { Form, Link, redirect } from "react-router";
 import { getPlayer, signOut } from "../lib/auth.server";
+import { pageMeta } from "../lib/site";
 import type { Route } from "./+types/account";
+
+export const meta: Route.MetaFunction = () => pageMeta("Account");
 
 export async function loader({ request }: Route.LoaderArgs) {
   const player = await getPlayer(request);
@@ -14,7 +17,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function Account({ loaderData }: Route.ComponentProps) {
   return (
-    <main>
+    <main className="narrow">
       <h1>You are signed in</h1>
       <p>
         {loaderData.email}
@@ -22,11 +25,11 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       </p>
       {loaderData.gamemaster && (
         <p>
-          <Link to="/admin">Manage games</Link>
+          <Link to="/admin" className="button">Manage games</Link>
         </p>
       )}
       <Form method="post">
-        <button>Sign out</button>
+        <button className="button outline">Sign out</button>
       </Form>
     </main>
   );

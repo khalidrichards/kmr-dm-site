@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatTime, fromLocalInput, toLocalInput } from "../app/lib/time.ts";
+import { formatHours, formatTime, fromLocalInput, toLocalInput } from "../app/lib/time.ts";
 
 const utc = (text: string) => Date.parse(text) / 1000;
 
@@ -26,4 +26,14 @@ test("a time repeated when the clocks go back means the first one", () => {
 
 test("text that is not a date is refused", () => {
   for (const text of ["", "soon", "2027-02-30T10:00", "2027-13-01T10:00"]) assert.equal(fromLocalInput(text), null);
+});
+
+test("hours read naturally, across noon, midnight and the clock change", () => {
+  const hours = (start: string, length: number) => formatHours(fromLocalInput(start)!, length * 60);
+  assert.equal(hours("2027-01-28T19:00", 3), "7 to 10 pm ET");
+  assert.equal(hours("2027-01-28T18:30", 3), "6:30 to 9:30 pm ET");
+  assert.equal(hours("2027-01-28T11:00", 4.5), "11 am to 3:30 pm ET");
+  assert.equal(hours("2027-01-28T20:00", 4), "8 pm to 12 am ET");
+  assert.equal(hours("2027-01-28T19:00", 24), "7 pm to 7 pm ET");
+  assert.equal(hours("2027-03-14T01:00", 3), "1 to 5 am ET");
 });

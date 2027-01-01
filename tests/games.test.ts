@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readGameForm, type GameDetails, type Status } from "../app/lib/games.ts";
+import { dateLabels, describeLength, readGameForm, type GameDetails, type Status } from "../app/lib/games.ts";
 import {
   changeStatus,
   createGame,
@@ -140,4 +140,27 @@ test("only drafts can be deleted", async () => {
   assert.equal(await getGame(draft.db, draft.id), null);
   const open = await saved({}, "open");
   assert.equal(await deleteDraft(open.db, open.id), false);
+});
+
+test("length and dates are described from the sessions", () => {
+  const campaign = (...starts_at: string[]) =>
+    details({ kind: "campaign", starts_at, hours: starts_at.map(() => "3") }).sessions;
+  const weekly = campaign("2027-01-28T19:00", "2027-02-04T19:00", "2027-04-01T19:00");
+  assert.equal(describeLength("campaign", weekly), "3 Thursdays, to April\u00a01");
+  assert.deepEqual(dateLabels(weekly), ["Jan 28", "Feb 4", "Apr 1"]);
+  const mixed = campaign("2027-01-28T19:00", "2027-01-30T13:00");
+  assert.equal(describeLength("campaign", mixed), "2 sessions, to January\u00a030");
+  assert.deepEqual(dateLabels(mixed), ["Thu, Jan 28, 7 to 10 pm ET", "Sat, Jan 30, 1 to 4 pm ET"]);
+  assert.equal(describeLength("campaign", []), "Several sessions");
+  assert.equal(describeLength("one-shot", weekly.slice(0, 1)), "One session");
+});
+
+test("lists carry each game's own sessions and a short description", async () => {
+  const db = testDatabase();
+  const first = await createGame(db, details({ description: "x".repeat(900) }));
+  await createGame(db, details({ title: "No date", starts_at: "" }));
+  const games = await listAllGames(db);
+  assert.deepEqual(games.map((game) => game.sessions.length), [1, 0]);
+  assert.equal(games[0].id, first);
+  assert.equal(games[0].description.length, 400);
 });

@@ -1,10 +1,21 @@
-import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { isRouteErrorResponse, Link, Links, Meta, NavLink, Outlet, Scripts, ScrollRestoration } from "react-router";
+import "./app.css";
+import font from "./fonts/hanken-grotesk-latin.woff2?url";
+import { getPlayer } from "./lib/auth.server";
+import { pageMeta, SITE_NAME } from "./lib/site";
 import type { Route } from "./+types/root";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "KMR games" },
-  { name: "robots", content: "noindex" }, // Remove at launch.
+export const meta: Route.MetaFunction = () => pageMeta();
+
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "preload", href: font, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
 ];
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const player = await getPlayer(request);
+  return { signedIn: player !== null, gamemaster: player?.gamemaster ?? false };
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -24,12 +35,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function App() {
+function Header({ children }: { children?: React.ReactNode }) {
+  return (
+    <header className="site-header">
+      <div>
+        <Link to="/" className="site-name">
+          {SITE_NAME}
+        </Link>
+        <nav aria-label="Main">
+          <NavLink to="/" end>
+            Games
+          </NavLink>
+          {children}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export default function App({ loaderData: { signedIn, gamemaster } }: Route.ComponentProps) {
   return (
     <>
-      <nav>
-        <Link to="/">Games</Link> <Link to="/account">Account</Link>
-      </nav>
+      <Header>
+        {gamemaster && <NavLink to="/admin">Manage</NavLink>}
+        {signedIn ? <NavLink to="/account">Account</NavLink> : <NavLink to="/sign-in">Sign in</NavLink>}
+      </Header>
       <Outlet />
     </>
   );
@@ -38,9 +68,14 @@ export default function App() {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
-    <main>
-      <h1>{missing ? "Page not found" : "Something went wrong"}</h1>
-      <a href="/">Back to the home page</a>
-    </main>
+    <>
+      <Header />
+      <main className="narrow">
+        <h1>{missing ? "Page not found" : "Something went wrong"}</h1>
+        <p>
+          <a href="/">See all games</a>
+        </p>
+      </main>
+    </>
   );
 }
